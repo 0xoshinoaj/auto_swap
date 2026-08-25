@@ -9,10 +9,13 @@
 ```bash
 python3 -m venv venv1
 source venv1/bin/activate
+pip install -U pip
 pip install -r requirements.txt
 cp .env.example .env   # 填入 PRIVATE_KEY / ZX_API_KEY
 python3 main.py
 ```
+
+需要 **Python 3.9+**（建議 3.10+）。依賴以 **web3.py 7.x** 為準；若從舊版升級請重建 venv 後再 `pip install -r requirements.txt`。
 
 首次執行會引導設定各鏈 RPC（**強烈建議私人付費節點**；公開 RPC 會強制較低監控頻率，且易 429）。
 
@@ -95,7 +98,7 @@ Ethereum / BSC / Base / Optimism / Polygon（見 `utils/rpc.toml`）。
 
 ## 版本
 
-見 [CHANGELOG.md](./CHANGELOG.md)（目前 **1.4.0**）。
+見 [CHANGELOG.md](./CHANGELOG.md)（目前 **1.4.1**）。
 
 ## 免責
 

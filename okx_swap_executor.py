@@ -217,13 +217,16 @@ class OkxSwapExecutor:
         )
         signed = self.w3.eth.account.sign_transaction(tx, self.private_key)
         tx_hash = self.w3.eth.send_raw_transaction(get_raw_transaction(signed))
-        logger.info(f"   ✅ 授權已發送: {tx_hash.hex()}")
+        from utils.web3_compat import to_hex0x
+
+        tx_hex = to_hex0x(tx_hash)
+        logger.info(f"   ✅ 授權已發送: {tx_hex}")
         receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash, timeout=self.tx_timeout)
         if receipt.get("status") != 1:
-            logger.error(f"   ❌ 授權 reverted: {tx_hash.hex()}")
+            logger.error(f"   ❌ 授權 reverted: {tx_hex}")
             return None
         logger.info("   ✅ 授權確認")
-        return tx_hash.hex()
+        return tx_hex
 
     @staticmethod
     def _parse_approve_spender(tx_obj: Dict) -> Optional[str]:
@@ -436,7 +439,10 @@ class OkxSwapExecutor:
             signed = self.w3.eth.account.sign_transaction(tx_dict, self.private_key)
             logger.info("📤 [OKX] 發送交換交易...")
             tx_hash = self.w3.eth.send_raw_transaction(get_raw_transaction(signed))
-            logger.info(f"   ✅ 已發送: {tx_hash.hex()}")
+            from utils.web3_compat import to_hex0x
+
+            tx_hex = to_hex0x(tx_hash)
+            logger.info(f"   ✅ 已發送: {tx_hex}")
             logger.info(f"⏳ 等待確認（最多 {self.tx_timeout}s）...")
             receipt = self.w3.eth.wait_for_transaction_receipt(
                 tx_hash, timeout=self.tx_timeout
@@ -444,8 +450,8 @@ class OkxSwapExecutor:
             if receipt["status"] == 1:
                 logger.info("🎉 [OKX] 交換成功！")
                 logger.info(f"   區塊: {receipt['blockNumber']} gasUsed={receipt['gasUsed']}")
-                return tx_hash.hex()
-            logger.error(f"❌ [OKX] 交易 reverted: {tx_hash.hex()}")
+                return tx_hex
+            logger.error(f"❌ [OKX] 交易 reverted: {tx_hex}")
             # 嘗試還原原因
             try:
                 self.w3.eth.call(

@@ -25,15 +25,10 @@ def log_debug(msg: str):
 
 
 def get_raw_transaction(signed_tx):
-    """兼容 web3.py v5 / v6 的 raw tx 欄位"""
-    if hasattr(signed_tx, 'raw'):
-        return signed_tx.raw
-    if hasattr(signed_tx, 'rawTransaction'):
-        return signed_tx.rawTransaction
-    if isinstance(signed_tx, tuple) and len(signed_tx) > 0:
-        return signed_tx[0]
-    raise AttributeError("無法從 SignedTransaction 取得原始交易數據")
+    """兼容 web3.py v7（raw_transaction）與舊版欄位。"""
+    from utils.web3_compat import get_raw_transaction as _get_raw
 
+    return _get_raw(signed_tx)
 
 class SwapExecutor:
     """使用 0x Protocol 執行 Swap"""
@@ -267,14 +262,17 @@ class SwapExecutor:
             })
             signed_tx = self.w3.eth.account.sign_transaction(tx, self.private_key)
             tx_hash = self.w3.eth.send_raw_transaction(get_raw_transaction(signed_tx))
-            logger.info(f"   ✅ 授權交易已發送: {tx_hash.hex()}")
+            from utils.web3_compat import to_hex0x
+
+            tx_hex = to_hex0x(tx_hash)
+            logger.info(f"   ✅ 授權交易已發送: {tx_hex}")
 
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash, timeout=self.tx_timeout)
             if receipt.get('status') != 1:
-                logger.error(f"   ❌ 授權交易被 Reverted: {tx_hash.hex()}")
+                logger.error(f"   ❌ 授權交易被 Reverted: {tx_hex}")
                 return None
             logger.info(f"   ✅ 授權確認")
-            return tx_hash.hex()
+            return tx_hex
         except Exception as e:
             logger.error(f"   ❌ 授權失敗: {str(e)}")
             return None
@@ -333,7 +331,10 @@ class SwapExecutor:
             signed_tx = self.w3.eth.account.sign_transaction(tx_dict, self.private_key)
             logger.info(f"📤 發送交換交易...")
             tx_hash = self.w3.eth.send_raw_transaction(get_raw_transaction(signed_tx))
-            logger.info(f"   ✅ 交易已發送: {tx_hash.hex()}")
+            from utils.web3_compat import to_hex0x
+
+            tx_hex = to_hex0x(tx_hash)
+            logger.info(f"   ✅ 交易已發送: {tx_hex}")
 
             logger.info(f"⏳ 等待交易確認（最多 {self.tx_timeout}s）...")
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash, timeout=self.tx_timeout)
@@ -341,10 +342,10 @@ class SwapExecutor:
                 logger.info(f"🎉 交換成功！")
                 logger.info(f"   區塊: {receipt['blockNumber']}")
                 logger.info(f"   Gas 使用: {receipt['gasUsed']}")
-                return tx_hash.hex()
+                return tx_hex
 
             logger.error(f"❌ 交換失敗 - 交易被 Reverted")
-            logger.error(f"   交易哈希: {tx_hash.hex()}")
+            logger.error(f"   交易哈希: {tx_hex}")
             return None
         except Exception as e:
             logger.error(f"❌ 執行交換失敗: {str(e)}", exc_info=True)

@@ -2,6 +2,19 @@
 
 本專案版本與變更紀錄。日期以當地時間為準。
 
+## [1.4.1] - 2026-08-25
+
+### 變更
+- 依賴升級：**web3 6.11 → 7.16**（`eth-account` 0.13、`eth-utils` 5.x），避免新環境 `pkg_resources` / 舊 setuptools 相容問題
+- `utils/web3_compat.py`：統一 `to_hex0x`、`get_raw_transaction`（v7 `raw_transaction`；hexbytes 1.x 的 `.hex()` 無 `0x`）
+- 監控／送單 log 與 WebSocket topic 改用 `to_hex0x`，避免訂閱／去重失效
+
+### 安裝注意
+```bash
+pip install -r requirements.txt
+# 若由舊 venv 升級，建議重建虛擬環境後再裝
+```
+
 ## [1.4.0] - 2026-08-25
 
 ### 新增

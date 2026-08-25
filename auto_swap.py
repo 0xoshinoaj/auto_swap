@@ -309,10 +309,10 @@ class TokenMonitor:
         self, logs, my_address_l: str, new_tokens: List[str], prefix: str
     ) -> None:
         """從 Transfer logs 抽出轉入本錢包的代幣。"""
+        from utils.web3_compat import to_hex0x
+
         for log in logs:
-            tx_hash = log["transactionHash"].hex()
-            if not tx_hash.startswith("0x"):
-                tx_hash = "0x" + tx_hash
+            tx_hash = to_hex0x(log["transactionHash"])
 
             if (log["address"].lower(), tx_hash) in self.processed_events:
                 continue
@@ -321,8 +321,7 @@ class TokenMonitor:
                 continue
 
             to_raw = log["topics"][2]
-            to_hex = to_raw.hex() if hasattr(to_raw, "hex") else str(to_raw)
-            to_address = "0x" + to_hex[-40:].lower()
+            to_address = "0x" + to_hex0x(to_raw)[-40:].lower()
             if to_address != my_address_l:
                 continue
 
@@ -366,18 +365,15 @@ class TokenMonitor:
                     receipt = w3.eth.get_transaction_receipt(tx_hash)
                 except Exception:
                     continue
+                from utils.web3_compat import to_hex0x
+
                 for log in receipt.logs:
                     if len(log.get("topics") or []) < 3:
                         continue
-                    t0 = log["topics"][0]
-                    t0_hex = t0.hex() if hasattr(t0, "hex") else str(t0)
-                    if not t0_hex.startswith("0x"):
-                        t0_hex = "0x" + t0_hex
+                    t0_hex = to_hex0x(log["topics"][0])
                     if t0_hex.lower() != event_topic.lower():
                         continue
-                    to_raw = log["topics"][2]
-                    to_hex = to_raw.hex() if hasattr(to_raw, "hex") else str(to_raw)
-                    to_address = "0x" + to_hex[-40:].lower()
+                    to_address = "0x" + to_hex0x(log["topics"][2])[-40:].lower()
                     if to_address == my_address_l:
                         matched.append(log)
         return matched
@@ -534,8 +530,12 @@ class TokenMonitor:
                     logger.info("✅ WebSocket 連接成功")
                     retry_count = 0
                     
-                    # 訂閱 Transfer 事件
-                    event_signature = Web3.keccak(text="Transfer(address,address,uint256)").hex()
+                    # 訂閱 Transfer 事件（hexbytes 1.x 的 .hex() 無 0x，需 to_hex）
+                    from utils.web3_compat import to_hex0x
+
+                    event_signature = to_hex0x(
+                        Web3.keccak(text="Transfer(address,address,uint256)")
+                    )
                     my_address = Web3.to_checksum_address(self.w3_manager.address)
                     
                     # 構建訂閱請求
