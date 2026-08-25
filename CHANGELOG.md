@@ -2,6 +2,32 @@
 
 本專案版本與變更紀錄。日期以當地時間為準。
 
+## [1.4.0] - 2026-08-25
+
+### 新增
+- **OKX DEX 備援路徑**（與 0x 並行、互不影響）：
+  - `main_okx.py` / `auto_swap_okx.py` / `okx_swap_executor.py` / `test_okx_swap.py`
+  - 監控與選單邏輯同 `main.py`，交換改走 OKX Aggregator（買入 `OKX_NATIVE_TOKEN` = `0xEeeee…`）
+- `.env` 可選：`OKX_API_KEY` / `OKX_SECRET_KEY` / `OKX_PASSPHRASE`（見 `.env.example`）
+- OKX 送單前刷新報價 + `eth_call` 模擬；revert 時印出原因（如 `ERR_MATH_APPROX`）
+
+### 變更 / 修復
+- 修正 Ethereum WETH 地址打字錯誤（`…0e8e4…` → 正確 checksum `0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2`）
+
+### 使用建議
+- **預設仍走 `python3 main.py`（0x）**
+- 當 0x 回 `liquidityAvailable: false` 或長期找不到路由時，可改 `python3 main_okx.py`（需先設定 OKX API）
+- ETH 主網極小額（約數美元）可能 gas 偏高、或觸發 `ERR_MATH_APPROX`；大額／L2 較划算
+
+### 已知問題與建議（實測）
+
+| 現象 | 原因判斷 | 建議 |
+|------|----------|------|
+| 0x `liquidityAvailable: False` | 0x 當下無可用路由 | 改走 `main_okx.py`；或加大金額／稍後重試 |
+| OKX `ERR_MATH_APPROX` revert | 常見於極小額／Curve 類路徑精度 | 提高賣出金額；送單前模擬已會擋下部分失敗 |
+| OKX 多跳路徑 gas 高（數十萬 gas） | 聚合器拆單跨多池 | 小額在 ETH 主網不划算；可改 L2 或提高單筆金額 |
+| 公開 RPC 429 / getLogs 被擋 | 公開節點限流 | 改用私人付費 RPC |
+
 ## [1.3.0] - 2026-08-25
 
 ### 新增
@@ -22,7 +48,7 @@
 
 | 現象 | 原因判斷 | 建議 |
 |------|----------|------|
-| 0x 回 `liquidityAvailable: False`，無 `buyAmount` | 0x 聚合當下找不到可成交路由（≠ DexScreener 池子深度） | 加大測試金額重試；手動用 Uniswap/1inch 對照；長期可加第二聚合器或改買 native ETH（`0xEeee…`）備援 |
+| 0x 回 `liquidityAvailable: False`，無 `buyAmount` | 0x 聚合當下找不到可成交路由（≠ DexScreener 池子深度） | 加大測試金額重試；手動用 Uniswap/1inch 對照；**可改走 OKX 備援（1.4.0）** |
 | 公開 RPC 429 / `-32701` / usage limit | 公開節點限流或禁止無 address 的 getLogs | **改用私人付費 RPC**；公開僅低頻（45s）備援 |
 | BSC `1rpc` 額度用盡 | 免費額度 | 使用 `bsc.blockrazor.xyz` 或私人節點 |
 | 失敗後同一筆 Transfer 不重賣 | 設計為只對新轉入事件觸發 | 已加「失敗後 N 輪重試」；重啟不會自動掃既有餘額（可另做啟動補掃） |
