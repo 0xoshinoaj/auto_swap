@@ -10,65 +10,24 @@ import os
 import logging
 from web3 import Web3
 from dotenv import load_dotenv
-from typing import Optional, Dict
+from typing import Dict
 import asyncio
-from decimal import Decimal
 import aiohttp
 import time
 import config
 from swap_executor import SwapExecutor
-import json
-try:
-    import websockets
-except ImportError:
-    websockets = None
 
 # ==================== 🎯 目標代幣設定（在這裡修改要監控的代幣！）====================
-TARGET_TOKEN = "0x2e622c04698e0970e7fb713a89f40a71fdcd1abc"  # 👈 改為你要監控的代幣地址
+TARGET_TOKEN = "0x9215e6362F76fc781df00D51293CC7179C6C99A4"  # 👈 改為你要監控的代幣地址
 # =====================================================================================
 
 # ==================== ⚙️ 狙擊策略配置（根據需要調整）====================
-# 最小流動性要求 (USD)
-MIN_LIQUIDITY_USD = 1000
-
-# 流動性增長倍數（初始流動性 × 此倍數 才會觸發賣出）
-# 例如：初始 $1000 → 需要增長到 $1500 (1.5倍) 才賣出
-# 調整建議：
-#   - 1.0 = 立即賣（容易被騙） 🔴 高風險
-#   - 1.2 = 相對激進 🟠 中風險
-#   - 1.5 = 平衡方案 🟡 推薦
-#   - 2.0 = 保守方案 🟢 低風險
-#   - 3.0 = 超保守 🟢🟢 極低風險
+MIN_LIQUIDITY_USD = 10000
+# 1.0 = 達最小流動性即賣；>1.0 = 等流動性再成長後才賣
 LIQUIDITY_GROWTH_THRESHOLD = 1.0
-
-# 池子中代幣最少占比（防止項目方虛假流動性）
-MIN_POOL_TOKEN_RATIO = 0.01  # 1%
-
-# 檢查間隔 (秒)
 CHECK_INTERVAL = 5
-
-# 心跳顯示間隔 (秒)
 HEARTBEAT_INTERVAL = 30
 # =====================================================================================
-
-# 音效支持
-try:
-    import winsound  # Windows
-    SOUND_AVAILABLE = True
-    SOUND_TYPE = 'windows'
-except ImportError:
-    try:
-        from playsound import playsound  # 跨平台
-        SOUND_AVAILABLE = True
-        SOUND_TYPE = 'playsound'
-    except ImportError:
-        try:
-            import os
-            SOUND_AVAILABLE = True
-            SOUND_TYPE = 'macos'  # macOS 內置
-        except ImportError:
-            SOUND_AVAILABLE = False
-            SOUND_TYPE = None
 
 # ==================== 配置日誌 ====================
 def setup_logging():
@@ -101,32 +60,10 @@ def log_debug(msg: str):
 
 # ==================== 音效通知 ====================
 def play_alert_sound(alert_type: str = 'liquidity_found'):
-    """播放警報聲音"""
-    if not SOUND_AVAILABLE:
-        logger.debug("⚠️  音效庫未安裝，跳過音效通知")
-        return
-    
+    """macOS 系統音效；其他平台安靜略過"""
     try:
-        if SOUND_TYPE == 'windows':
-            # Windows: 使用 winsound
-            winsound.Beep(1000, 5000)  # 頻率 1000Hz，持續 500ms
-            winsound.Beep(1200, 5000)  # 頻率 1200Hz，持續 500ms
-            
-        elif SOUND_TYPE == 'playsound':
-            # 跨平台: 使用 playsound
-            # 這需要音頻文件，我們生成一個簡單的警報
-            logger.debug("🔔 已觸發警報音效")
-            
-        elif SOUND_TYPE == 'macos':
-            # macOS: 使用原本的 Glass 聲音
-            if alert_type == 'liquidity_found':
-                # 發現流動性 - 播放 1 次
-                os.system('afplay /System/Library/Sounds/Glass.aiff')
-                
-            elif alert_type == 'liquidity_growth_complete':
-                # 流動性增長完成 - 播放 1 次
-                os.system('afplay /System/Library/Sounds/Glass.aiff')
-            
+        if os.path.exists('/System/Library/Sounds/Glass.aiff'):
+            os.system('afplay /System/Library/Sounds/Glass.aiff')
     except Exception as e:
         logger.debug(f"⚠️  播放音效失敗: {str(e)}")
 
@@ -143,31 +80,18 @@ class Config:
             w3 = Web3(Web3.HTTPProvider(self.rpc_url))
             self.chain_id = w3.eth.chain_id
             logger.info(f"✅ 从 RPC 自动获取 Chain ID: {self.chain_id}")
-        except:
+        except Exception:
             self.chain_id = int(os.getenv('CHAIN_ID', '8453'))
             logger.warning(f"⚠️ 无法从 RPC 获取 Chain ID，使用配置值: {self.chain_id}")
         
-        # 從 config.py 讀取參數
         self.max_gas_price_gwei = config.MAX_GAS_PRICE
         self.safe_mode = config.SAFE_MODE
-        self.min_liquidity_usd = config.MIN_LIQUIDITY
-        self.DUPLICATE_CHECK_BLOCKS = config.DUPLICATE_CHECK_BLOCKS
-        
-        # ==================== 特定代幣監控配置 ====================
-        # 要監控的代幣地址（硬編碼）
-        # self.TARGET_TOKEN = "0x2e622c04698e0970e7fb713a89f40a71fdcd1abc"  # 改為你要監控的代幣
-        
-        # 流動性相關配置
         self.min_liquidity_usd = MIN_LIQUIDITY_USD
-        self.min_pool_token_ratio = MIN_POOL_TOKEN_RATIO
         self.liquidity_growth_threshold = LIQUIDITY_GROWTH_THRESHOLD
-        
-        # 使用文件頂部設定的全局代幣地址
         self.TARGET_TOKEN = TARGET_TOKEN
         
         logger.info(f"🎯 監控目標代幣: {self.TARGET_TOKEN}")
         logger.info(f"   - 最小流動性: ${self.min_liquidity_usd}")
-        logger.info(f"   - 最小池子代幣占比: {self.min_pool_token_ratio*100:.1f}%")
         logger.info(f"   - 流動性增長倍數: {self.liquidity_growth_threshold}x")
 
 # ==================== Web3 連接管理 ====================
@@ -403,20 +327,10 @@ class SpecificTokenMonitor:
     
     def _get_wrapped_native_token(self) -> str:
         """獲取原生幣的 Wrapped 版本地址"""
-        wrapped_addresses = {
-            1: "0xC02aaA39b223FE8D0A0e8e4F27ead9083C756Cc2",      # WETH on Ethereum
-            56: "0xbb4CdB9CBd36B01bD1cbaEBF2De08d9173bc095c",     # WBNB on BSC
-            137: "0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270",    # WMATIC on Polygon
-            8453: "0x4200000000000000000000000000000000000006",    # WETH on Base
-            43114: "0xB31f66AA3C1e785363F0875A1B74789A8B9b05409",  # WAVAX on Avalanche
-            250: "0x74b23882a30290451A17c44f4F05a28f9A20be19",    # WETH on Fantom
-        }
-        
-        wrapped = wrapped_addresses.get(self.config.chain_id)
+        wrapped = config.WRAPPED_NATIVE_TOKENS.get(self.config.chain_id)
         if not wrapped:
             logger.warning(f"⚠️ 未知的鏈 ID: {self.config.chain_id}，使用預設 WETH")
-            wrapped = "0xC02aaA39b223FE8D0A0e8e4F27ead9083C756Cc2"
-        
+            wrapped = config.WRAPPED_NATIVE_TOKENS[1]
         return wrapped
     
     async def check_and_sell(self):
@@ -515,16 +429,11 @@ class SpecificTokenMonitor:
                 logger.warning(f"   ⚠️ 無法獲取總供應量")
                 return
             
-            # 估算池子中的代幣數量（假設池子 50% 是該代幣）
-            # 這是近似值，實際需要從 LP 合約查詢
-            pool_token_ratio = 0.05  # 保守估計 5%（這是個粗略估計）
-            
             logger.info(f"   📊 代幣總供應量: {total_supply:,.0f}")
             logger.info(f"   💧 流動性: ${current_liquidity:,.2f}")
             logger.info(f"   💎 你持有: {balance:.6f} 個代幣")
-            logger.info(f"   ⚠️  警告: 這是估算值，實際比例可能不同")
             
-            # 7. 執行販售
+            # 執行販售
             logger.info(f"\n🚀 開始販售...")
             logger.info(f"   數量: {balance:.6f}")
             logger.info(f"   流動性倍數: {growth_ratio:.2f}x")
@@ -546,7 +455,6 @@ class SpecificTokenMonitor:
             )
             
             if tx_hash:
-                logger.info(f"🔄 開始執行交換")
                 logger.info(f"   ✅ 交易已發送: {tx_hash}")
             else:
                 logger.warning(f"   ⚠️ 販售失敗")

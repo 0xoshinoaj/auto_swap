@@ -1,0 +1,70 @@
+# 共用 RPC 設定（與 rpc_profiles.py 同目錄；複製 utils 整包即可帶走）
+# ─────────────────────────────────────────────────────────────
+# 本專案監控依賴「不帶合約 address、只靠 Transfer topics」的 eth_getLogs。
+# 已排除：*.publicnode.com（-32701）、BSC dataseed（限流）、bsc.drpc / eth.drpc（不穩）。
+
+# ─── Ethereum Mainnet ────────────────────────────────────────
+[chains.eth_mainnet]
+name = "Ethereum Mainnet"
+chain_id = 1
+native_symbol = "ETH"
+poa = false
+explorer_tx_url = "https://etherscan.io/tx/{tx_hash}"
+default = "https://0xrpc.io/eth"
+urls = [
+  "https://0xrpc.io/eth",
+  "https://eth.blockrazor.xyz",
+]
+
+# ─── BNB Smart Chain ───────────────────────────────────────────
+[chains.bsc_mainnet]
+name = "BNB Smart Chain Mainnet"
+chain_id = 56
+native_symbol = "BNB"
+poa = true
+explorer_tx_url = "https://bscscan.com/tx/{tx_hash}"
+default = "https://bsc.blockrazor.xyz"
+urls = [
+  "https://bsc.blockrazor.xyz",
+  "https://1rpc.io/bnb",
+]
+
+# ─── Base ─────────────────────────────────────────────────────
+[chains.base_mainnet]
+name = "Base Mainnet"
+chain_id = 8453
+native_symbol = "ETH"
+poa = false
+explorer_tx_url = "https://basescan.org/tx/{tx_hash}"
+default = "https://mainnet.base.org"
+urls = [
+  "https://mainnet.base.org",
+  "https://base.drpc.org",
+  "https://1rpc.io/base",
+]
+
+# ─── Optimism ─────────────────────────────────────────────────
+[chains.op_mainnet]
+name = "Optimism Mainnet"
+chain_id = 10
+native_symbol = "ETH"
+poa = false
+explorer_tx_url = "https://optimistic.etherscan.io/tx/{tx_hash}"
+default = "https://mainnet.optimism.io"
+urls = [
+  "https://mainnet.optimism.io",
+  "https://optimism.drpc.org",
+]
+
+# ─── Polygon PoS ──────────────────────────────────────────────
+[chains.polygon_mainnet]
+name = "Polygon PoS Mainnet"
+chain_id = 137
+native_symbol = "POL"
+poa = true
+explorer_tx_url = "https://polygonscan.com/tx/{tx_hash}"
+default = "https://polygon.drpc.org"
+urls = [
+  "https://polygon.drpc.org",
+  "https://1rpc.io/matic",
+]
